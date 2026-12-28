@@ -11,8 +11,8 @@ from PySide6.QtCore import QSettings, QStandardPaths
 from PySide6.QtWidgets import QApplication
 
 from iperf_gui import discovery
-from iperf_gui.app import MainWindow
-from iperf_gui.engine import find_iperf
+from iperf_gui.app import MainWindow, udp_advice
+from iperf_gui.engine import TestConfig, find_iperf
 
 pytestmark = pytest.mark.skipif(not find_iperf(), reason="no iperf3 here")
 
@@ -87,13 +87,15 @@ def test_full_run(app, win, direction, udp, streams):
         t.mbps.setValue(0)
         t.extra.clear()
         run(app, win)
-        assert t.status.text() == "Done."
+        assert t.status.text().startswith("Done.")
         return
-    assert t.status.text() == "Done."
+    assert t.status.text().startswith("Done.")
     row = win.history.rows[-1]
     assert bool(row["upload_mbps"]) == (direction != "down")
     assert bool(row["download_mbps"]) == (direction != "up")
     if udp:
+        assert "speed limit" in t.status.text()
+        assert ("arrived" in t.results.speed["tx"].title.text()) == (direction != "down")
         assert row["loss_pct"] is not None
         for k in ("upload_mbps", "download_mbps"):
             assert row[k] is None or 60 * streams < row[k] < 140 * streams
@@ -152,6 +154,14 @@ def test_dropdown(app, win):
     assert win.test.config().host == "10.0.0.5" and win.test.port.value() == 5300
     win.test.on_pick(h.count() - 1)
     assert win.test.config().host == "10.0.0.7"
+
+
+def test_udp_advice():
+    c = TestConfig("h", udp=True, mbps=100, streams=2)
+    assert "kept up" in udp_advice(c, 0, 199e6)
+    assert "wasn't reached" in udp_advice(c, 0, 97e6)
+    assert "more than your network" in udp_advice(c, 30, 140e6)
+    assert udp_advice(TestConfig("h"), None, 1e9) == ""
 
 
 def test_csv(app, win, tmp_path):

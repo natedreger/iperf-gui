@@ -193,6 +193,12 @@ class Results(QWidget):
             t.set("–", self.names[d])
         for t in (self.moved, self.retr, self.jitter, self.loss):
             t.set("–")
+        # During a UDP upload iperf3 only knows what it sends, which is simply
+        # the speed limit. What arrived is known once the test is over.
+        self.sending = bool(udp) and "tx" in directions
+        self.chart.note = "(upload: sending rate)" if self.sending else ""
+        if self.sending:
+            self.speed["tx"].set("–", f"{self.names['tx']} (sending rate)")
         self.retr.setVisible(not udp)
         self.jitter.setVisible(udp is not False)
         self.loss.setVisible(udp is not False)
@@ -222,7 +228,9 @@ class Results(QWidget):
         s = self.summary()
         for d, t in self.speed.items():
             if s[d] is not None:
-                t.set(" ".join(fmt_rate(s[d])), f"{self.names[d]} (average)")
+                arrived = d == "tx" and self.sending and "receiver" in self.finals.get(d, {})
+                kind = "arrived, average" if arrived else "average"
+                t.set(" ".join(fmt_rate(s[d])), f"{self.names[d]} ({kind})")
         return s
 
     def summary(self) -> dict:
@@ -252,6 +260,18 @@ class Results(QWidget):
             if n is not None:
                 out["retransmits"] = (out["retransmits"] or 0) + n
         return out
+
+
+def udp_advice(cfg, loss, bps) -> str:
+    """UDP never goes faster than the limit, so say what the result means."""
+    if not cfg.udp or not cfg.mbps or loss is None:
+        return ""
+    if loss < 1 and bps < 0.9e6 * cfg.mbps * cfg.streams:
+        return " The speed limit wasn't reached, so this is about the most this connection can send."
+    if loss < 1:
+        return (" Your network kept up with the speed limit, so this isn't its maximum. "
+                "Raise the limit to find that, or use TCP.")
+    return f" {loss:.2g}% of the data was lost, so the speed limit is more than your network can carry."
 
 
 def status_label():
@@ -522,8 +542,9 @@ class TestTab(QWidget):
         elif not self.results.finals:
             set_status(self.status, "iperf3 ended without a result. See “Show details”.", True)
         else:
-            set_status(self.status, "Done.")
             c = self.cfg
+            set_status(self.status, "Done." + udp_advice(
+                c, s["loss_pct"], min(s[d] for d in ("tx", "rx") if s[d] is not None)))
             self.finished.emit(dict(
                 time=datetime.now().isoformat(sep=" ", timespec="seconds"), host=c.host, port=c.port,
                 protocol="UDP" if c.udp else "TCP", seconds=c.seconds, connections=c.streams,

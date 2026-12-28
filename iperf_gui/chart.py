@@ -28,6 +28,7 @@ class Chart(QWidget):
         self.names = names              # direction -> label
         self.data = {}                  # direction -> [(time, bps)]
         self.expected = 10
+        self.note = ""
         self.hover = None
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -94,7 +95,7 @@ class Chart(QWidget):
             p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
             p.setPen(QColor(c["muted"]))
             p.drawText(QRectF(0, y - lh / 2, left - 8, lh), Qt.AlignRight | Qt.AlignVCenter, text)
-        p.drawText(QPointF(12, 8 + fm.ascent()), unit)
+        p.drawText(QPointF(12, 8 + fm.ascent()), f"{unit}   {self.note}")
         tstep = max(1, math.ceil(nice_step(tmax, 6)))
         for t in range(tstep, int(tmax) + 1, tstep):
             x = xy(t, 0).x()
