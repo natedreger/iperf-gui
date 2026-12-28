@@ -29,6 +29,14 @@ Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-selec
 
     python run.py
 
+## Building the Mac app
+
+On a Mac with Python 3.10+ ([python.org](https://www.python.org/downloads/)), in Terminal:
+
+    bash build_mac.sh
+
+The app appears in `dist`. It suits the kind of Mac it was built on (Apple silicon or Intel).
+
 ## Building apps to share
 
 `.github/workflows/build.yml` tests and builds all three systems on GitHub; the results are under
