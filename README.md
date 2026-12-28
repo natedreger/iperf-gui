@@ -31,11 +31,15 @@ Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-selec
 
 ## Building the Mac app
 
-On a Mac with Python 3.10+ ([python.org](https://www.python.org/downloads/)), in Terminal:
+`scripts/package_mac.py` assembles a complete app on a Linux machine, for both Apple silicon and Intel
+Macs, with Python, Qt and iperf3 inside. It isn't notarized by Apple, so the first time it's opened choose
+**System Settings → Privacy & Security → Open Anyway**.
+
+Or build it on a Mac with Python 3.10+ ([python.org](https://www.python.org/downloads/)), in Terminal:
 
     bash build_mac.sh
 
-The app appears in `dist`. It suits the kind of Mac it was built on (Apple silicon or Intel).
+The app appears in `dist`. That one suits only the kind of Mac it was built on (Apple silicon or Intel).
 
 ## Building apps to share
 
