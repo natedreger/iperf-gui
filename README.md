@@ -19,7 +19,10 @@ Finished tests are kept in the **History** tab and can be exported as CSV.
 - Computers running this app, with their names, even if their server isn't started yet.
 - Any iperf3 server listening on the port shown in the form.
 
-It only looks at private networks this computer is on. On networks larger than 1,024 addresses it checks
+If Tailscale is connected on this computer, devices that are online in your tailnet are checked too and are
+marked "via Tailscale". Your tailnet's access rules must allow the ports below.
+
+Beyond that it only looks at private networks this computer is on. On networks larger than 1,024 addresses it checks
 the nearest 256. The app answers scans on UDP port 52011 and tests use port 5201 (TCP and UDP); allow
 both if a firewall asks. Guest Wi-Fi often stops devices from seeing each other.
 

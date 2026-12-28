@@ -176,8 +176,10 @@ def main():
                                       invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH):
             sys.exit("Some Python files didn't compile.")
         check(app)
-        # On Windows zlib is part of python313.dll.
-        check_modules(runtime / "Lib", runtime / "DLLs", ".pyd", builtin={"zlib"})
+        # Windows keeps many modules inside python313.dll, and has no use for these three.
+        core = (runtime / "python313.dll").read_bytes()
+        builtin = {n for n in sys.stdlib_module_names if b"\0" + n.encode() + b"\0" in core}
+        check_modules(runtime / "Lib", runtime / "DLLs", ".pyd", builtin | {"grp", "fcntl", "_posixsubprocess"})
         target = out / "iperf-gui-windows.zip"
         target.unlink(missing_ok=True)
         subprocess.run(["zip", "-qr", str(target), app.name], cwd=tmp, check=True)

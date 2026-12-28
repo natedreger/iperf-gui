@@ -21,3 +21,15 @@ def test_beacon_answers():
     peers = discovery._ask_apps(["127.0.0.1"], set(), port, wait=0.5)
     b.close()
     assert peers["127.0.0.1"].port == 5300 and peers["127.0.0.1"].serving
+
+
+def test_tailnet_devices_online():
+    status = """{"BackendState": "Running", "Self": {"TailscaleIPs": ["100.64.0.1"]}, "Peer": {
+      "a": {"DNSName": "studio.tail1.ts.net.", "HostName": "Studio", "Online": true,
+            "TailscaleIPs": ["100.64.0.2", "fd7a:115c:a1e0::2"]},
+      "b": {"DNSName": "old.tail1.ts.net.", "Online": false, "TailscaleIPs": ["100.64.0.3"]},
+      "c": {"DNSName": "se-1.mullvad.ts.net.", "Online": true, "TailscaleIPs": ["100.64.0.4"]},
+      "d": {"HostName": "bad", "Online": true, "TailscaleIPs": ["8.8.8.8"]}}}"""
+    assert discovery.parse_tailnet(status) == {"100.64.0.2": "studio"}
+    for junk in ("", "[]", '{"BackendState": "Stopped"}', '{"BackendState": "Running", "Peer": null}'):
+        assert discovery.parse_tailnet(junk) == {}
