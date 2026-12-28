@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__, discovery
 from .chart import Chart
-from .engine import (DEFAULT_PORT, Engine, Error, Final, Parser, Sample, ServerReady, TestConfig,
+from .engine import (DEFAULT_PORT, Engine, Error, Final, JsonParser, Parser, Sample, ServerReady, TestConfig,
                      TestStarted, client_args, explain, find_iperf, child_env, fmt_bytes, fmt_rate,
                      probe, server_args)
 
@@ -42,8 +42,7 @@ def network_interfaces():
 
 
 def port_taken(port):
-    """Windows lets a second server share a port without complaint, and then
-    neither works properly. So see whether something already answers there."""
+    """Whether something on this computer answers at a port."""
     for address in ("127.0.0.1", "::1"):
         try:
             socket.create_connection((address, port), 0.3).close()
@@ -67,7 +66,7 @@ class IperfProcess(QObject):
     def running(self):
         return self.proc is not None
 
-    def start(self, engine: Engine, args, parser: Parser):
+    def start(self, engine: Engine, args, parser):
         self.parser, self.buffer, self.stopping = parser, b"", False
         self.proc = QProcess(self)
         env = QProcessEnvironment()
@@ -89,7 +88,8 @@ class IperfProcess(QObject):
 
     def _handle(self, raw):
         text = raw.decode("utf-8", "replace").rstrip()
-        self.line.emit(text)
+        for line in self.parser.describe(text) if isinstance(self.parser, JsonParser) else [text]:
+            self.line.emit(line)
         for e in self.parser.feed(text):
             self.event.emit(e)
 
@@ -542,6 +542,8 @@ class ServerTab(QWidget):
         self.run.event.connect(self.on_event)
         self.run.done.connect(self.on_done)
         self.peer, self.error = "", ""
+        self.starting = QTimer(self, interval=300)
+        self.starting.timeout.connect(self.check_started)
         self.port = QSpinBox(minimum=1, maximum=65535,
                              value=win.settings.value("server/port", DEFAULT_PORT, type=int))
         self.button = QPushButton("Start server")
@@ -569,6 +571,8 @@ class ServerTab(QWidget):
         if not self.win.engine:
             set_status(self.status, "iperf3 is missing. Use “Choose iperf3” above.", True)
             return
+        # Windows lets a second server share a port without complaint, and then
+        # neither works properly.
         if sys.platform == "win32" and port_taken(self.port.value()):
             set_status(self.status, explain("address already in use", port=self.port.value()), True)
             return
@@ -576,7 +580,20 @@ class ServerTab(QWidget):
         self.win.settings.setValue("server/port", self.port.value())
         self.port.setEnabled(False)
         self.button.setText("Stop server")
-        self.run.start(self.win.engine, server_args(self.port.value(), self.win.engine), Parser(server=True))
+        set_status(self.status, "Starting…")
+        self.peer = ""
+        args = server_args(self.port.value(), self.win.engine)
+        if "--json-stream" in args:     # this format doesn't announce when the server is ready
+            self.run.start(self.win.engine, args, JsonParser())
+            self.starting.start()
+        else:
+            self.run.start(self.win.engine, args, Parser(server=True))
+
+    def check_started(self):
+        if port_taken(self.port.value()):
+            self.starting.stop()
+            if self.run.running():
+                self.on_event(ServerReady())
 
     def on_event(self, e):
         if isinstance(e, ServerReady):
@@ -609,6 +626,7 @@ class ServerTab(QWidget):
             r.feed(e)
 
     def on_done(self):
+        self.starting.stop()
         self.win.set_serving(False, self.port.value())
         self.port.setEnabled(True)
         self.button.setEnabled(True)

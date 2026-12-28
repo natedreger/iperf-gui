@@ -1,6 +1,7 @@
 """Everything about the iperf3 program itself: finding it, building its
 command line, and turning its text output into events. No GUI code here."""
 
+import json
 import os
 import re
 import shlex
@@ -134,7 +135,8 @@ def client_args(cfg: TestConfig, engine: Engine) -> list[str]:
 
 
 def server_args(port: int, engine: Engine) -> list[str]:
-    return ["-s", *_common(engine, port)]
+    json_stream = ["--json-stream"] if engine.supports("--json-stream") else []
+    return ["-s", *_common(engine, port), *json_stream]
 
 
 # ------------------------------------------------------------ reading output
@@ -242,6 +244,87 @@ class Parser:
         elif not self.udp and (retr := _RETR.match(rest)):
             values["retransmits"] = int(retr[1])
         return [Final(**values, measured_by=by) if by else Sample(**values)]
+
+
+class JsonParser:
+    """Reads a server's --json-stream output. Unlike the text, it says outright
+    whether this computer is sending or receiving."""
+
+    def __init__(self):
+        self.directions = {}            # name of a total -> 'tx' or 'rx'
+        self.testing = False
+
+    def feed(self, line: str) -> list:
+        try:
+            message = json.loads(line)
+            kind, data = message["event"], message["data"]
+            if kind == "start":
+                self.directions, self.testing = {}, True
+                return [TestStarted(data["accepted_connection"]["host"])]
+            if kind == "error":
+                return [] if "receive cookie" in data else [Error(str(data))]
+            if kind == "interval":
+                return self._interval(data)
+            if kind == "end" and self.testing:      # also sent when the server itself quits
+                self.testing = False
+                return [*self._end(data), ServerReady()]
+        except (ValueError, KeyError, TypeError):
+            pass                        # warnings are plain text
+        return []
+
+    @staticmethod
+    def _values(total, direction):
+        return dict(direction=direction, time=total["end"], bps=total["bits_per_second"], bytes=total["bytes"],
+                    retransmits=total.get("retransmits"),
+                    jitter_ms=total.get("jitter_ms") if direction == "rx" else None,
+                    loss_pct=total.get("lost_percent") if direction == "rx" else None)
+
+    def _interval(self, data):
+        out = []
+        for name in ("sum", "sum_bidir_reverse"):
+            total = data.get(name)
+            if total and not total.get("omitted") and total["seconds"] >= 0.25:
+                self.directions[name] = "tx" if total["sender"] else "rx"
+                out.append(Sample(**self._values(total, self.directions[name])))
+        return out
+
+    def _end(self, data):
+        out = []
+        for name, direction in self.directions.items():
+            side = "sent" if direction == "tx" else "received"
+            total = data.get(name.replace("sum", f"sum_{side}", 1))
+            if total and total["bytes"]:
+                out.append(Final(**self._values(total, direction),
+                                 measured_by="sender" if direction == "tx" else "receiver"))
+        self.directions = {}
+        return out
+
+    @staticmethod
+    def describe(line: str) -> list[str]:
+        """The same line as readable text for the log."""
+        try:
+            message = json.loads(line)
+            kind, data = message["event"], message["data"]
+            if kind == "start":
+                t = data["test_start"]
+                way = "both directions" if t.get("bidir") else "sending" if t["reverse"] else "receiving"
+                return [f"Test with {data['accepted_connection']['host']}: {t['protocol']}, "
+                        f"{t['num_streams']} connection(s), {way}"]
+            if kind == "error":
+                return [] if "receive cookie" in data else [f"Error: {data}"]
+            if kind == "end":
+                return ["Test ended."] if data.get("streams") else []
+            out = []
+            for name in ("sum", "sum_bidir_reverse"):
+                if t := data.get(name):
+                    text = (f"{t['start']:7.2f}-{t['end']:.2f} s  {'sent' if t['sender'] else 'received':8}  "
+                            f"{fmt_bytes(t['bytes']):>10}  {' '.join(fmt_rate(t['bits_per_second'])):>12}")
+                    if "lost_packets" in t:
+                        text += f"  lost {t['lost_packets']}/{t['packets']}"
+                    out.append(text + ("  (skipped)" if t.get("omitted") else ""))
+            return out
+        except (ValueError, KeyError, TypeError):
+            return [line]
 
 
 def explain(error: str, host: str = "", port: int = DEFAULT_PORT) -> str:

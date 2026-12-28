@@ -1,6 +1,8 @@
+import json
+
 import pytest
 
-from iperf_gui.engine import (Engine, Error, Final, Parser, Sample, ServerReady, TestConfig,
+from iperf_gui.engine import (Engine, Error, Final, JsonParser, Parser, Sample, ServerReady, TestConfig,
                               client_args, explain)
 
 ENGINE = Engine("iperf3", "3.22", "--forceflush --connect-timeout --bidir")
@@ -72,3 +74,30 @@ def test_bad_input_is_refused(bad):
 def test_explain():
     assert "Nothing is listening" in explain("... Connection refused", "h")
     assert explain("something new") == "something new"
+
+
+def test_json_server_output():
+    p = JsonParser()
+    assert p.feed('{"event":"end","data":{}}') == []
+    total = dict(start=0, end=1.0, seconds=1.0, bytes=1000, bits_per_second=8000, omitted=False)
+
+    def say(event, **data):
+        line = json.dumps(dict(event=event, data=data))
+        assert p.describe(line) is not None
+        return p.feed(line)
+    test = dict(protocol="TCP", num_streams=3, reverse=1, bidir=0)
+    assert say("start", accepted_connection=dict(host="10.0.0.9"), test_start=test)[0].peer == "10.0.0.9"
+    assert say("interval", sum=dict(total, sender=True))[0].direction == "tx"
+    assert say("interval", sum=dict(total, seconds=0.01, sender=True)) == []
+    assert say("interval", sum=dict(total, omitted=True, sender=True)) == []
+    final, ready = say("end", streams=[1], sum_sent=dict(total), sum_received=dict(total, bytes=0))
+    assert (final.direction, final.measured_by, final.bytes) == ("tx", "sender", 1000)
+    assert isinstance(ready, ServerReady)
+    say("start", accepted_connection=dict(host="h"), test_start=dict(test, bidir=1))
+    both = say("interval", sum=dict(total, sender=False, jitter_ms=0.5, lost_percent=2),
+               sum_bidir_reverse=dict(total, sender=True))
+    assert [e.direction for e in both] == ["rx", "tx"] and both[0].loss_pct == 2
+    assert [type(e) for e in say("end")] == [ServerReady]       # cut off: no summary
+    assert p.feed("warning: something") == [] and p.describe("warning: x") == ["warning: x"]
+    assert p.feed('{"event":"error","data":"unable to receive cookie at server: x"}') == []
+    assert isinstance(p.feed('{"event":"error","data":"unable to start listener"}')[0], Error)
