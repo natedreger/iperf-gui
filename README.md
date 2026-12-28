@@ -8,8 +8,10 @@ iperf3 is built in, so there is nothing else to install.
 ## Using it
 
 1. Open the app on **both** computers.
-2. On one, open the **Server** tab and press **Start server**.
-3. On the other, press **Scan network**, pick the first computer from the list, and press **Start test**.
+2. On one, press **Scan network**, pick the other from the list, and press **Start test**.
+
+The app starts its server when it opens, so either computer can test against the other, even at the same time.
+To change that, untick **Start server when the app opens** on the **Server** tab.
 
 The other side can also be any ordinary iperf3 server (`iperf3 -s`), and you can type an address by hand.
 Finished tests are kept in the **History** tab and can be exported as CSV.
@@ -29,7 +31,8 @@ both if a firewall asks. Guest Wi-Fi often stops devices from seeing each other.
 iperf3 on Windows can only handle one UDP stream at a time, so for UDP tests involving a Windows computer use
 1 connection and test upload and download separately. TCP has no such limit.
 
-iperf3 servers have no password here, so stop the server when you're done.
+iperf3 servers have no password here, so anyone on your network can run tests against
+a computer while its server is on. Stop the server or close the app when you don't want that.
 
 ## Running from source
 

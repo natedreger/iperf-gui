@@ -136,6 +136,21 @@ def test_port_in_use(app, win):
     assert "already in use" in win.server.status.text()
 
 
+def test_server_autostart(app, win):
+    win.server.port.setValue(free_port())
+    win.autostart()                                 # on unless the user turns it off
+    wait(app, lambda: win.beacon.serving)
+    assert win.tabs.tabText(1) == "Server (running)"
+    win.server.toggle()
+    wait(app, lambda: not win.server.run.running())
+    win.server.auto.setChecked(False)
+    win.autostart()
+    assert not win.server.run.running() and win.tabs.tabText(1) == "Server"
+    again = MainWindow()                            # the choice is remembered
+    assert not again.server.auto.isChecked()
+    again.close()
+
+
 def test_silent_server(app, win):
     with socket.create_server(("127.0.0.1", 0)) as s:       # accepts, then says nothing
         win.test.host.setEditText("127.0.0.1")

@@ -14,7 +14,7 @@ from PySide6.QtCore import (QObject, QProcess, QProcessEnvironment, QSettings, Q
 from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QButtonGroup, QComboBox, QFileDialog, QFormLayout, QFrame,
+    QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame,
     QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QPushButton, QRadioButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget,
     QVBoxLayout, QWidget)
@@ -570,6 +570,9 @@ class ServerTab(QWidget):
         self.button = QPushButton("Start server")
         self.button.setObjectName("primary")
         self.button.clicked.connect(self.toggle)
+        self.auto = QCheckBox("Start server when the app opens")
+        self.auto.setChecked(win.settings.value("server/autostart", True, type=bool))
+        self.auto.toggled.connect(lambda on: win.settings.setValue("server/autostart", on))
         self.status = status_label()
         top = QHBoxLayout()
         top.addWidget(QLabel("Port"))
@@ -581,6 +584,7 @@ class ServerTab(QWidget):
         self.run.line.connect(self.results.log.appendPlainText)
         box = QVBoxLayout(self)
         box.addLayout(top)
+        box.addWidget(self.auto)
         box.addWidget(self.results, 1)
         set_status(self.status, "Start the server so other computers can test against this one.")
 
@@ -806,6 +810,11 @@ class MainWindow(QMainWindow):
 
     def set_serving(self, on, port):
         self.beacon.serving, self.beacon.server_port = on, port
+        self.tabs.setTabText(1, "Server (running)" if on else "Server")
+
+    def autostart(self):
+        if self.engine and self.server.auto.isChecked() and not self.server.run.running():
+            self.server.toggle()
 
     def closeEvent(self, e):
         self.test.run.shutdown()
@@ -839,4 +848,5 @@ def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     win = MainWindow()
     win.show()
+    QTimer.singleShot(0, win.autostart)
     sys.exit(app.exec())
