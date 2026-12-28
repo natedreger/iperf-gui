@@ -5,6 +5,7 @@ import re
 import signal
 import socket
 import sys
+import time
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -503,7 +504,13 @@ class TestTab(QWidget):
         self.form.setEnabled(False)
         self.start.setText("Stop")
         set_status(self.status, f"Connecting to {cfg.host}…")
-        self.run.start(self.win.engine, args, Parser(udp=cfg.udp, reverse=cfg.direction == "down"))
+        self.args, self.tries = args, 0
+        self.launch()
+
+    def launch(self):
+        self.tries += 1
+        self.error = ""
+        self.run.start(self.win.engine, self.args, Parser(udp=self.cfg.udp, reverse=self.cfg.direction == "down"))
         if self.win.engine.supports("--forceflush"):    # older versions stay quiet until the end
             self.silence.start()
 
@@ -529,6 +536,12 @@ class TestTab(QWidget):
 
     def on_done(self):
         self.silence.stop()
+        # An iperf3 server stops listening for a moment after each test, so one
+        # refusal doesn't mean that there is no server.
+        if "connection refused" in self.error.lower() and self.tries < 4 and not self.run.stopping:
+            time.sleep(0.1)             # too short to notice in the window
+            self.launch()
+            return
         self.form.setEnabled(True)
         self.start.setEnabled(True)
         self.start.setText("Start test")

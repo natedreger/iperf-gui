@@ -126,6 +126,24 @@ def test_refused_then_stop_then_reuse(app, win):
     assert win.server.status.text() == "Server stopped." and not win.beacon.serving
 
 
+def test_retries_while_server_restarts(app, win, monkeypatch):
+    port = free_port()
+    win.test.host.setEditText("127.0.0.1")
+    win.test.port.setValue(port)
+    win.server.port.setValue(port)
+    win.test.seconds.setValue(1)
+    launch = win.test.launch
+
+    def late_server():
+        if win.test.tries == 1:         # refused once; the server is back for the next try
+            win.server.toggle()
+            wait(app, lambda: win.beacon.serving)
+        launch()
+    monkeypatch.setattr(win.test, "launch", late_server)
+    run(app, win)
+    assert win.test.status.text() == "Done." and win.test.tries == 2
+
+
 def test_port_in_use(app, win):
     with socket.socket(socket.AF_INET6 if socket.has_dualstack_ipv6() else socket.AF_INET) as s:
         s.bind(("", 0))
