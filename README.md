@@ -1,0 +1,44 @@
+# iperf GUI
+
+A desktop app for measuring network speed with iperf3, on Windows, macOS and Linux.
+iperf3 is built in, so there is nothing else to install.
+
+## Using it
+
+1. Open the app on **both** computers.
+2. On one, open the **Server** tab and press **Start server**.
+3. On the other, press **Scan network**, pick the first computer from the list, and press **Start test**.
+
+The other side can also be any ordinary iperf3 server (`iperf3 -s`), and you can type an address by hand.
+Finished tests are kept in the **History** tab and can be exported as CSV.
+
+### What the scan finds
+
+- Computers running this app, with their names, even if their server isn't started yet.
+- Any iperf3 server listening on the port shown in the form.
+
+It only looks at private networks this computer is on. On networks larger than 1,024 addresses it checks
+the nearest 256. The app answers scans on UDP port 52011 and tests use port 5201 (TCP and UDP); allow
+both if a firewall asks. Guest Wi-Fi often stops devices from seeing each other.
+
+iperf3 servers have no password here, so stop the server when you're done.
+
+## Running from source
+
+Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-select --install` on a Mac).
+
+    python run.py
+
+## Building apps to share
+
+`.github/workflows/build.yml` tests and builds all three systems on GitHub; the results are under
+**Actions → latest run → Artifacts**. To build for the system you're on:
+
+    pip install PySide6-Essentials pyinstaller
+    python scripts/fetch_iperf.py
+    pyinstaller iperf-gui.spec
+
+The builds aren't code-signed, so Windows and macOS warn the first time they are opened.
+
+Tests: `pip install pytest`, then `python -m pytest`.
+Bundled software and licences: `THIRD-PARTY.md`.

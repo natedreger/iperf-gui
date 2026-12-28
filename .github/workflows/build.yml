@@ -1,0 +1,40 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: macos-latest, name: macos-apple-silicon }
+          - { os: macos-15-intel, name: macos-intel }
+          - { os: ubuntu-22.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - run: pip install PySide6-Essentials pytest pyinstaller
+      - run: python scripts/fetch_iperf.py
+      - run: python -m pytest -v
+        env: { QT_QPA_PLATFORM: offscreen }
+      - run: pyinstaller --noconfirm iperf-gui.spec
+      - name: Check that the finished app contains a working iperf3
+        shell: bash
+        env: { QT_QPA_PLATFORM: offscreen }
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then "dist/iperf GUI.app/Contents/MacOS/iperf-gui" --self-check
+          else dist/iperf-gui --self-check; fi
+      - name: Zip the Mac app   # keeps its permissions and links intact
+        if: runner.os == 'macOS'
+        run: cd dist && ditto -c -k --keepParent "iperf GUI.app" iperf-gui-mac.zip && rm -rf iperf-gui "iperf GUI.app"
+      - uses: actions/upload-artifact@v4
+        with: { name: "iperf-gui-${{ matrix.name }}", path: dist/ }
