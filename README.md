@@ -29,6 +29,12 @@ Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-selec
 
     python run.py
 
+## Building the Windows app
+
+`scripts/package_windows.py` assembles a self-contained Windows 10/11 (64-bit) app on a Linux machine, with
+Python, Qt and iperf3 inside. It isn't code-signed, so the first time it's opened choose
+**More info → Run anyway**. If it fails to start, look in `%TEMP%\iperf-gui-log.txt`.
+
 ## Building the Mac app
 
 `scripts/package_mac.py` assembles a complete app on a Linux machine, for both Apple silicon and Intel

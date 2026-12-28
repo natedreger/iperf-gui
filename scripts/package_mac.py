@@ -213,22 +213,22 @@ def check(app):
     print(f"{count} program files checked: all universal, all libraries found")
 
 
-def check_modules(python):
+def check_modules(lib, dynload, suffix, builtin=()):
     """Load the app here and make sure each Python module it uses is in the bundle."""
     code = ("import sys, iperf_gui.app, runpy\n"
             "print(*(n for n, m in sys.modules.items() if (getattr(m, '__file__', '') or '').startswith('/')))")
     names = subprocess.check_output([sys.executable, "-c", code], cwd=ROOT, text=True,
                                     env=dict(os.environ, QT_QPA_PLATFORM="offscreen")).split()
-    lib = python / "lib/python3.13"
+    # Built into Python itself, or only used on Linux.
     local = {"_frozen_importlib", "_frozen_importlib_external", "os.path", "collections.abc", "sitecustomize"}
     missing = []
     for n in names:
         path, top = n.replace(".", "/"), n.split(".")[0]
-        if n in local or not (top in sys.stdlib_module_names or top in ("PySide6", "shiboken6", "iperf_gui")):
+        if n in local or n in builtin or not (top in sys.stdlib_module_names or top in ("PySide6", "shiboken6", "iperf_gui")):
             continue
-        if not any(p.exists() for base in (lib, lib / "site-packages", lib / "lib-dynload")
-                   for p in (base / f"{path}.py", base / path / "__init__.py", base / f"{path}.abi3.so",
-                             base / f"{path}.cpython-313-darwin.so")):
+        if not any(p.exists() for base in (lib, lib / "site-packages", dynload)
+                   for p in (base / f"{path}.py", base / path / "__init__.py", base / f"{path}{suffix}",
+                             base / f"{path}.abi3.so")):
             missing.append(n)
     if missing:
         sys.exit(f"Python modules missing from the app: {missing}")
@@ -284,7 +284,8 @@ def main():
             sys.exit("Some Python files didn't compile.")
 
         check(app)
-        check_modules(resources / "python")
+        stdlib = resources / "python/lib/python3.13"
+        check_modules(stdlib, stdlib / "lib-dynload", ".cpython-313-darwin.so")
         with tarfile.open(tmp / "rcodesign.tgz") as tar:
             tar.extractall(tmp / "rc", filter="data")
         signer = next((tmp / "rc").rglob("rcodesign"))
