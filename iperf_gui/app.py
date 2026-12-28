@@ -44,11 +44,13 @@ def network_interfaces():
 def port_taken(port):
     """Windows lets a second server share a port without complaint, and then
     neither works properly. So see whether something already answers there."""
-    try:
-        socket.create_connection(("127.0.0.1", port), 0.3).close()
-        return True
-    except OSError:
-        return False
+    for address in ("127.0.0.1", "::1"):
+        try:
+            socket.create_connection((address, port), 0.3).close()
+            return True
+        except OSError:
+            pass
+    return False
 
 
 class IperfProcess(QObject):
