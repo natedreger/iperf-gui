@@ -1,6 +1,7 @@
 """Drives the real window and the real iperf3, without needing a screen."""
 import os
 import socket
+import sys
 import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -35,7 +36,7 @@ def win(app):
     w.close()
 
 
-def wait(app, cond, seconds=15):
+def wait(app, cond, seconds=20):
     end = time.monotonic() + seconds
     while not cond():
         assert time.monotonic() < end, "timed out"
@@ -75,8 +76,19 @@ def test_full_run(app, win, direction, udp, streams):
     (t.udp if udp else t.tcp).setChecked(True)
     if udp:
         assert t.mbps.value() == 100
+        # A Mac testing against itself would use packets too big for its own buffers.
+        t.extra.setText("-l 1400")
     t.streams.setValue(streams)
     run(app, win)
+    if sys.platform == "win32" and udp and (streams > 1 or direction == "both"):
+        # iperf3 itself hangs here; the app has to notice and recover.
+        assert "one UDP stream at a time" in t.status.text() and not win.history.rows
+        t.tcp.setChecked(True)
+        t.mbps.setValue(0)
+        t.extra.clear()
+        run(app, win)
+        assert t.status.text() == "Done."
+        return
     assert t.status.text() == "Done."
     row = win.history.rows[-1]
     assert bool(row["upload_mbps"]) == (direction != "down")
@@ -120,6 +132,15 @@ def test_port_in_use(app, win):
         win.server.toggle()
         wait(app, lambda: not win.server.run.running())
     assert "already in use" in win.server.status.text()
+
+
+def test_silent_server(app, win):
+    with socket.create_server(("127.0.0.1", 0)) as s:       # accepts, then says nothing
+        win.test.host.setEditText("127.0.0.1")
+        win.test.port.setValue(s.getsockname()[1])
+        win.test.silence.setInterval(1000)
+        run(app, win)
+    assert "stalled" in win.test.status.text() and win.test.start.text() == "Start test"
 
 
 def test_dropdown(app, win):

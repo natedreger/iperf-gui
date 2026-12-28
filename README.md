@@ -26,6 +26,9 @@ Beyond that it only looks at private networks this computer is on. On networks l
 the nearest 256. The app answers scans on UDP port 52011 and tests use port 5201 (TCP and UDP); allow
 both if a firewall asks. Guest Wi-Fi often stops devices from seeing each other.
 
+iperf3 on Windows can only handle one UDP stream at a time, so for UDP tests involving a Windows computer use
+1 connection and test upload and download separately. TCP has no such limit.
+
 iperf3 servers have no password here, so stop the server when you're done.
 
 ## Running from source
@@ -59,8 +62,9 @@ The app appears in `dist`. That one suits only the kind of Mac it was built on (
 
 ## Building apps to share
 
-`.github/workflows/build.yml` tests and builds all three systems on GitHub; the results are under
-**Actions → latest run → Artifacts**. To build for the system you're on:
+`.github/workflows/build.yml` runs the tests on Windows, macOS and Linux, builds the three apps, and starts each
+one on its own system. The apps are under **Actions → latest run → Artifacts**. To build with PyInstaller for
+the system you're on instead:
 
     pip install PySide6-Essentials pyinstaller
     python scripts/fetch_iperf.py

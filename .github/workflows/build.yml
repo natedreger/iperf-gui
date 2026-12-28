@@ -5,36 +5,91 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
+  package:
+    runs-on: ubuntu-22.04       # older on purpose, so the Linux app runs on more systems
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0 libxcb-shape0 libxcb-xinerama0 libxcb-randr0
+      - run: pip install ziglang==0.17.1 lief PySide6-Essentials pyinstaller
+      - run: python scripts/fetch_iperf.py
+      - run: python scripts/package_linux.py out
+      - run: python scripts/package_windows.py out
+      - run: python scripts/package_mac.py out
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/iperf-gui-windows.zip }
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: out/iperf-gui-mac.zip }
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: out/iperf-gui-linux-x64.tar.gz }
+
+  test:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, name: windows }
-          - { os: macos-latest, name: macos-apple-silicon }
-          - { os: macos-15-intel, name: macos-intel }
-          - { os: ubuntu-22.04, name: linux }
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0 libxcb-shape0 libxcb-xinerama0 libxcb-randr0
-      - run: pip install PySide6-Essentials pytest pyinstaller
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - run: pip install PySide6-Essentials pytest
       - run: python scripts/fetch_iperf.py
       - run: python -m pytest -v
         env: { QT_QPA_PLATFORM: offscreen }
-      - run: pyinstaller --noconfirm iperf-gui.spec
-      - name: Check that the finished app contains a working iperf3
-        shell: bash
-        env: { QT_QPA_PLATFORM: offscreen }
+
+  open-app:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, app: windows }
+          - { os: macos-latest, app: mac }
+          - { os: macos-15-intel, app: mac }
+          - { os: ubuntu-22.04, app: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "${{ matrix.app }}" }
+      - name: Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then "dist/iperf GUI.app/Contents/MacOS/iperf-gui" --self-check
-          else dist/iperf-gui --self-check; fi
-      - name: Zip the Mac app   # keeps its permissions and links intact
+          Expand-Archive iperf-gui-windows.zip .
+          $p = Start-Process "iperf GUI\iperf GUI.exe" "--self-check" -Wait -PassThru
+          Get-Content "$env:TEMP\iperf-gui-log.txt"
+          if ($p.ExitCode) { exit 1 }
+          $p = Start-Process "iperf GUI\iperf GUI.exe" -PassThru
+          Start-Sleep 12
+          $p.Refresh()
+          "window: $($p.MainWindowTitle)"
+          Get-Content "$env:TEMP\iperf-gui-log.txt"
+          if ($p.HasExited -or $p.MainWindowTitle -ne "iperf GUI") { exit 1 }
+      - name: macOS
         if: runner.os == 'macOS'
-        run: cd dist && ditto -c -k --keepParent "iperf GUI.app" iperf-gui-mac.zip && rm -rf iperf-gui "iperf GUI.app"
-      - uses: actions/upload-artifact@v4
-        with: { name: "iperf-gui-${{ matrix.name }}", path: dist/ }
+        run: |
+          unzip -q iperf-gui-mac.zip
+          codesign --verify --deep --strict "iperf GUI.app"
+          "iperf GUI.app/Contents/MacOS/iperf-gui" --self-check
+          open "iperf GUI.app"
+          sleep 12
+          pgrep -fl iperf-gui
+          codesign --verify --deep --strict "iperf GUI.app"
+      - name: Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+          tar xzf iperf-gui-linux-x64.tar.gz
+          QT_QPA_PLATFORM=offscreen iperf-gui/iperf-gui --self-check
+          rc=0; timeout 10 xvfb-run iperf-gui/iperf-gui || rc=$?
+          test $rc = 124      # still running when time was up

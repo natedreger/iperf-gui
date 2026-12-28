@@ -1,7 +1,9 @@
 import csv
 import json
 import os
+import re
 import signal
+import socket
 import sys
 import threading
 from datetime import datetime
@@ -37,6 +39,16 @@ def network_interfaces():
                 if not e.broadcast().isNull():
                     broadcasts.append(e.broadcast().toString())
     return pairs, broadcasts
+
+
+def port_taken(port):
+    """Windows lets a second server share a port without complaint, and then
+    neither works properly. So see whether something already answers there."""
+    try:
+        socket.create_connection(("127.0.0.1", port), 0.3).close()
+        return True
+    except OSError:
+        return False
 
 
 class IperfProcess(QObject):
@@ -265,6 +277,9 @@ class TestTab(QWidget):
         self.run.done.connect(self.on_done)
         self.scanned.connect(self.on_scanned)
         self.peers, self.error = [], ""
+        self.silence = QTimer(self, singleShot=True, interval=10_000)
+        self.silence.timeout.connect(self.on_silence)
+        self.run.line.connect(self.on_line)
 
         self.host = QComboBox(editable=True, insertPolicy=QComboBox.NoInsert)
         self.host.lineEdit().setPlaceholderText("Pick a computer or type an address")
@@ -458,7 +473,7 @@ class TestTab(QWidget):
         except ValueError as e:
             set_status(self.status, str(e), True)
             return
-        self.cfg, self.error = cfg, ""
+        self.cfg, self.error, self.stalled = cfg, "", ""
         self.save(cfg)
         dirs = {"up": ("tx",), "down": ("rx",), "both": ("tx", "rx")}[cfg.direction]
         self.results.reset(dirs, cfg.udp, cfg.seconds)
@@ -467,6 +482,21 @@ class TestTab(QWidget):
         self.start.setText("Stop")
         set_status(self.status, f"Connecting to {cfg.host}…")
         self.run.start(self.win.engine, args, Parser(udp=cfg.udp, reverse=cfg.direction == "down"))
+        if self.win.engine.supports("--forceflush"):    # older versions stay quiet until the end
+            self.silence.start()
+
+    def on_line(self, text):
+        if re.match(r"\[.*\bsec\b", text) and self.silence.isActive():
+            self.silence.start()        # results are arriving, so start counting again
+
+    def on_silence(self):
+        c = self.cfg
+        several = c.udp and (c.streams > 1 or c.direction == "both")
+        self.stalled = "The test stalled: no data for 10 seconds. " + (
+            "iperf3 on Windows can only handle one UDP stream at a time. If either computer runs Windows, "
+            "use 1 connection and only Upload or Download." if several else
+            "The connection may have dropped, or a firewall may be blocking the test.")
+        self.run.stop()
 
     def on_event(self, e):
         if isinstance(e, Error):
@@ -476,11 +506,14 @@ class TestTab(QWidget):
             set_status(self.status, f"Testing against {self.cfg.host}…")
 
     def on_done(self):
+        self.silence.stop()
         self.form.setEnabled(True)
         self.start.setEnabled(True)
         self.start.setText("Start test")
         s = self.results.finish()
-        if self.run.stopping:
+        if self.stalled:
+            set_status(self.status, self.stalled, True)
+        elif self.run.stopping:
             set_status(self.status, "Stopped.")
         elif self.error:
             set_status(self.status, explain(self.error, self.cfg.host, self.cfg.port), True)
@@ -533,6 +566,9 @@ class ServerTab(QWidget):
             return
         if not self.win.engine:
             set_status(self.status, "iperf3 is missing. Use “Choose iperf3” above.", True)
+            return
+        if sys.platform == "win32" and port_taken(self.port.value()):
+            set_status(self.status, explain("address already in use", port=self.port.value()), True)
             return
         self.error = ""
         self.win.settings.setValue("server/port", self.port.value())
