@@ -17,6 +17,7 @@ iperf-gui = "iperf_gui.app:main"
 
 [tool.setuptools]
 packages = ["iperf_gui"]
+package-data = { iperf_gui = ["icon.png"] }
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

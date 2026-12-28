@@ -261,7 +261,7 @@ def main():
         shutil.copytree(ROOT / "iperf_gui", site / "iperf_gui", ignore=shutil.ignore_patterns("__pycache__"))
         (site / "vendor").mkdir()
         fat({a: f.result() for a, f in iperf.items()}, site / "vendor/iperf3")
-        for name in ("LICENSE-iperf3.txt", "THIRD-PARTY.md"):
+        for name in ("LICENSE-iperf3.txt", "THIRD-PARTY.md", "assets/icon.icns"):
             shutil.copy2(ROOT / name, resources)
 
         (tmp / "launcher.c").write_text(LAUNCHER)
@@ -273,7 +273,7 @@ def main():
         (contents / "Info.plist").write_bytes(plistlib.dumps({
             "CFBundleName": "iperf GUI", "CFBundleDisplayName": "iperf GUI",
             "CFBundleIdentifier": "io.github.iperf-gui", "CFBundleExecutable": "iperf-gui",
-            "CFBundlePackageType": "APPL", "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundlePackageType": "APPL", "CFBundleIconFile": "icon.icns", "CFBundleInfoDictionaryVersion": "6.0",
             "CFBundleVersion": __version__, "CFBundleShortVersionString": __version__,
             "LSMinimumSystemVersion": "13.0", "NSHighResolutionCapable": True,
             "NSPrincipalClass": "NSApplication",

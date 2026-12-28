@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=iperf GUI
+Comment=Measure network speed with iperf3
+Exec=iperf-gui
+Icon=iperf-gui
+Categories=Network;
+Keywords=iperf;speed;bandwidth;network;
+StartupWMClass=iperf-gui

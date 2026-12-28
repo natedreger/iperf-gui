@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import (QObject, QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt,
                             QTimer, Signal)
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QComboBox, QFileDialog, QFormLayout, QFrame,
@@ -749,6 +749,9 @@ def main():
     app.setOrganizationName("iperf-gui")
     app.setApplicationName("iperf-gui")
     app.setStyle("Fusion")
+    if sys.platform != "darwin":        # a Mac takes the icon from the app itself
+        app.setWindowIcon(QIcon(str(Path(__file__).with_name("icon.png"))))
+        app.setDesktopFileName("iperf-gui")
     apply_style(app)
     app.styleHints().colorSchemeChanged.connect(lambda _: apply_style(app))
     if "--self-check" in sys.argv:      # used by the build to prove the bundle works

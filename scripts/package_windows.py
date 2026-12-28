@@ -73,7 +73,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     return rc;
 }
 """
-RESOURCES = """1 VERSIONINFO FILEVERSION 0,1,0,0 PRODUCTVERSION 0,1,0,0
+RESOURCES = """1 ICON "icon.ico"
+1 VERSIONINFO FILEVERSION 0,1,0,0 PRODUCTVERSION 0,1,0,0
 { BLOCK "StringFileInfo" { BLOCK "040904b0" {
   VALUE "FileDescription", "iperf GUI" VALUE "ProductName", "iperf GUI" VALUE "ProductVersion", "0.1.0" } }
   BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 } }
@@ -166,10 +167,11 @@ def main():
         for name in ("LICENSE-iperf3.txt", "THIRD-PARTY.md"):
             shutil.copy2(ROOT / name, app)
         (tmp / "launcher.c").write_text("#include <stdlib.h>\n" + LAUNCHER)
+        shutil.copy2(ROOT / "assets/icon.ico", tmp)
         (tmp / "app.rc").write_text(RESOURCES)
         subprocess.run([sys.executable, "-m", "ziglang", "cc", "-target", "x86_64-windows-gnu", "-municode", "-Os",
                         "-s", "-Wl,--subsystem,windows", "-o", str(app / "iperf GUI.exe"),
-                        str(tmp / "launcher.c"), str(tmp / "app.rc"), "-luser32"], check=True)
+                        str(tmp / "launcher.c"), str(tmp / "app.rc"), "-luser32"], check=True, cwd=tmp)
         if not compileall.compile_dir(runtime / "Lib", quiet=2, workers=0, stripdir=str(app),
                                       invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH):
             sys.exit("Some Python files didn't compile.")

@@ -1,3 +1,5 @@
+<img src="iperf_gui/icon.png" width="96" alt="">
+
 # iperf GUI
 
 A desktop app for measuring network speed with iperf3, on Windows, macOS and Linux.
@@ -29,6 +31,11 @@ Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-selec
 
     python run.py
 
+## Building the Linux app
+
+`scripts/package_linux.py` makes a `.tar.gz` with the app. After unpacking it, run `add-to-menu.sh` if you
+want the app and its icon in your applications menu.
+
 ## Building the Windows app
 
 `scripts/package_windows.py` assembles a self-contained Windows 10/11 (64-bit) app on a Linux machine, with
@@ -57,6 +64,8 @@ The app appears in `dist`. That one suits only the kind of Mac it was built on (
     pyinstaller iperf-gui.spec
 
 The builds aren't code-signed, so Windows and macOS warn the first time they are opened.
+
+The icon is drawn by `scripts/make_icons.py`.
 
 Tests: `pip install pytest`, then `python -m pytest`.
 Bundled software and licences: `THIRD-PARTY.md`.
