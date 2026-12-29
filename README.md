@@ -5,6 +5,21 @@
 A desktop app for measuring network speed with iperf3, on Windows, macOS and Linux.
 iperf3 is built in, so there is nothing else to install.
 
+## Download and first start
+
+Get the app for your system from [Releases](https://github.com/natedreger/iperf-gui/releases) and unpack it.
+
+The apps aren't signed with a paid certificate, and the Mac app isn't notarized by Apple. Windows and macOS may
+therefore block the app or warn you the first time you open it. If you downloaded it from the Releases page above and
+want to go ahead:
+
+- **Windows:** in the "Windows protected your PC" message, choose **More info → Run anyway**.
+- **macOS:** try to open the app once and close the message. Then go to **System Settings → Privacy & Security**, scroll
+  down and choose **Open Anyway**.
+- **Linux:** there is normally no warning. Run `iperf-gui` from the unpacked folder.
+
+Work or school computers may not allow this.
+
 ## Using it
 
 1. Open the app on **both** computers.
@@ -51,14 +66,12 @@ want the app and its icon in your applications menu.
 ## Building the Windows app
 
 `scripts/package_windows.py` assembles a self-contained Windows 10/11 (64-bit) app on a Linux machine, with
-Python, Qt and iperf3 inside. It isn't code-signed, so the first time it's opened choose
-**More info → Run anyway**. If it fails to start, look in `%TEMP%\iperf-gui-log.txt`.
+Python, Qt and iperf3 inside. If it fails to start, look in `%TEMP%\iperf-gui-log.txt`.
 
 ## Building the Mac app
 
 `scripts/package_mac.py` assembles a complete app on a Linux machine, for both Apple silicon and Intel
-Macs, with Python, Qt and iperf3 inside. It isn't notarized by Apple, so the first time it's opened choose
-**System Settings → Privacy & Security → Open Anyway**.
+Macs, with Python, Qt and iperf3 inside.
 
 Or build it on a Mac with Python 3.10+ ([python.org](https://www.python.org/downloads/)), in Terminal:
 
@@ -75,8 +88,6 @@ the system you're on instead:
     pip install PySide6-Essentials pyinstaller
     python scripts/fetch_iperf.py
     pyinstaller iperf-gui.spec
-
-The builds aren't code-signed, so Windows and macOS warn the first time they are opened.
 
 The icon is drawn by `scripts/make_icons.py`.
 
