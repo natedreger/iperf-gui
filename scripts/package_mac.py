@@ -261,7 +261,8 @@ def main():
         shutil.copytree(ROOT / "iperf_gui", site / "iperf_gui", ignore=shutil.ignore_patterns("__pycache__"))
         (site / "vendor").mkdir()
         fat({a: f.result() for a, f in iperf.items()}, site / "vendor/iperf3")
-        for name in ("LICENSE-iperf3.txt", "THIRD-PARTY.md", "assets/icon.icns"):
+        for name in ("LICENSE.txt", "LICENSE-iperf3.txt", "LICENSE-LGPL-3.txt",
+                     "LICENSE-GPL-3.txt", "THIRD-PARTY.md", "assets/icon.icns"):
             shutil.copy2(ROOT / name, resources)
 
         (tmp / "launcher.c").write_text(LAUNCHER)

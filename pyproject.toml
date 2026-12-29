@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "iperf-gui"
 version = "0.1.0"
 description = "Cross-platform desktop app for iperf3 network speed tests"
+license = { file = "LICENSE.txt" }
 requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials>=6.6"]
 

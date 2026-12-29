@@ -6,7 +6,8 @@ vendor = [(str(p), "vendor") for p in Path("vendor").iterdir()]
 if not any(Path(p).stem == "iperf3" for p, _ in vendor):
     raise SystemExit("Run scripts/fetch_iperf.py first.")
 a = Analysis(["iperf_gui/__main__.py"], pathex=["."],
-             datas=vendor + [("iperf_gui/icon.png", "iperf_gui"), ("LICENSE-iperf3.txt", "."), ("THIRD-PARTY.md", ".")])
+             datas=vendor + [("iperf_gui/icon.png", "iperf_gui"), ("THIRD-PARTY.md", ".")]
+             + [(str(p), ".") for p in Path(".").glob("LICENSE*.txt")])
 pyz = PYZ(a.pure)
 if sys.platform == "darwin":
     exe = EXE(pyz, a.scripts, exclude_binaries=True, name="iperf-gui", console=False)

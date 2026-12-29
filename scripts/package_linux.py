@@ -41,7 +41,8 @@ def main():
         folder.mkdir(parents=True)
         shutil.copy2(tmp / "iperf-gui", folder)
         shutil.copy2(ROOT / "iperf_gui/icon.png", folder / "iperf-gui.png")
-        for name in ("assets/iperf-gui.desktop", "LICENSE-iperf3.txt", "THIRD-PARTY.md"):
+        for name in ("assets/iperf-gui.desktop", "LICENSE.txt", "LICENSE-iperf3.txt",
+                     "LICENSE-LGPL-3.txt", "LICENSE-GPL-3.txt", "THIRD-PARTY.md"):
             shutil.copy2(ROOT / name, folder)
         script = folder / "add-to-menu.sh"
         script.write_text(ADD_TO_MENU)

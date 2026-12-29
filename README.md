@@ -34,6 +34,9 @@ iperf3 on Windows can only handle one UDP stream at a time, so for UDP tests inv
 iperf3 servers have no password here, so anyone on your network can run tests against
 a computer while its server is on. Stop the server or close the app when you don't want that.
 
+While the app is open, it also tells other devices on your network or tailnet that ask your computer's name and whether
+its server is running. That is how the scan shows names.
+
 ## Running from source
 
 Needs Python 3.10+. macOS and Linux also need git and a C compiler (`xcode-select --install` on a Mac).
@@ -78,4 +81,7 @@ The builds aren't code-signed, so Windows and macOS warn the first time they are
 The icon is drawn by `scripts/make_icons.py`.
 
 Tests: `pip install pytest`, then `python -m pytest`.
-Bundled software and licences: `THIRD-PARTY.md`.
+
+## Licence
+
+MIT, see `LICENSE.txt`. The bundled software has its own licences, listed in `THIRD-PARTY.md`.

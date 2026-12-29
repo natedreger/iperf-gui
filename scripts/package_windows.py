@@ -164,7 +164,7 @@ def main():
                 name = Path(info.filename).name
                 if name.lower().endswith((".exe", ".dll")):
                     (site / "vendor" / name).write_bytes(z.read(info))
-        for name in ("LICENSE-iperf3.txt", "THIRD-PARTY.md"):
+        for name in ("LICENSE.txt", "LICENSE-iperf3.txt", "LICENSE-LGPL-3.txt", "LICENSE-GPL-3.txt", "THIRD-PARTY.md"):
             shutil.copy2(ROOT / name, app)
         (tmp / "launcher.c").write_text("#include <stdlib.h>\n" + LAUNCHER)
         shutil.copy2(ROOT / "assets/icon.ico", tmp)
